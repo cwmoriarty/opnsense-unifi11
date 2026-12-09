@@ -1,0 +1,75 @@
+#!/bin/sh
+
+# PROVIDE: unifi
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+#
+# rc.conf variables:
+#   unifi_enable="YES"          Enable UniFi Network Application
+#   unifi_db_mode="mongo"       Database backend ("mongo" or "postgresql")
+#   unifi_javaflags="..."       Optional JVM heap and tuning flags
+
+. /etc/rc.subr
+
+name=unifi
+rcvar=unifi_enable
+
+load_rc_config ${name}
+
+: ${unifi_enable:=NO}
+: ${unifi_user:=%%USERS%%}
+: ${unifi_group:=%%GROUPS%%}
+: ${unifi_chdir:=%%JAVASHAREDIR%%/unifi}
+: ${unifi_java_home:=%%JAVA_HOME%%}
+: ${unifi_db_mode:=%%DEFAULT_DB_MODE%%}
+: ${unifi_javaflags:="-Xmx1024M -XX:+UseParallelGC"}
+
+_unifi_required_flags="-Djava.awt.headless=true \
+	-Djava.net.preferIPv4Stack=false \
+	-Dapple.awt.UIElement=true \
+	-Dfile.encoding=UTF-8 \
+	-Dunifi.core.enabled=false \
+	-Dunifi.active.db.mode=${unifi_db_mode} \
+	-Dorg.xerial.snappy.lib.path=%%PREFIX%%/lib \
+	-Dorg.xerial.snappy.lib.name=libsnappyjava.so \
+	--add-opens java.base/java.lang=ALL-UNNAMED \
+	--add-opens java.base/java.time=ALL-UNNAMED \
+	--add-opens java.base/sun.security.util=ALL-UNNAMED \
+	--add-opens java.base/java.io=ALL-UNNAMED \
+	--add-opens java.rmi/sun.rmi.transport=ALL-UNNAMED"
+
+pidfile="/var/run/unifi/${name}.pid"
+procname="${unifi_java_home}/bin/java"
+command="/usr/sbin/daemon"
+command_args="-f -p ${pidfile} ${procname} ${_unifi_required_flags} ${unifi_javaflags} -jar lib/ace.jar start"
+start_precmd="unifi_start_precmd"
+stop_precmd="unifi_stop_precmd"
+stop_postcmd="unifi_stop_postcmd"
+
+unifi_start_precmd()
+{
+	if [ ! -d /var/run/unifi ]; then
+		install -d -o %%USERS%% -g %%GROUPS%% /var/run/unifi
+	fi
+}
+
+unifi_stop_precmd()
+{
+	if [ -r "${pidfile}" ]; then
+		_UNIFIPID=$(check_pidfile "${pidfile}" "${procname}")
+		if [ -n "${_UNIFIPID}" ]; then
+			export _UNIFI_CHILDREN=$(pgrep -P "${_UNIFIPID}")
+		fi
+	fi
+}
+
+unifi_stop_postcmd()
+{
+	if [ -n "${_UNIFI_CHILDREN:-}" ]; then
+		echo "Stopping UniFi child processes."
+		kill ${sig_stop:-TERM} ${_UNIFI_CHILDREN} 2>/dev/null || true
+		wait_for_pids ${_UNIFI_CHILDREN}
+	fi
+}
+
+run_rc_command "$1"
