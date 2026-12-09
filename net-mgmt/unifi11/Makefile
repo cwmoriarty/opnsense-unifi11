@@ -70,7 +70,16 @@ RUN_DEPENDS+=	mongodb70${MONGODB_PKGNAMESUFFIX}>0:databases/mongodb70@${FLAVOR}
 
 _DIR_LIST=	conf data logs run work
 
+post-extract:
+	(cd ${WRKSRC}/usr/lib/unifi/lib && \
+		${TAR} -xf ace.jar BOOT-INF && \
+		${MV} BOOT-INF/lib/*.jar . && \
+		${MV} BOOT-INF/classes ./classes && \
+		${RM} -r BOOT-INF ace.jar)
+
 post-patch:
+	(cd ${WRKSRC}/usr/lib/unifi/lib && \
+		${LN} -v -h -f -s ${JAVAJARDIR}/snappy-java.jar snappy-java-*.jar)
 	${RM} -rf ${WRKSRC}/usr/lib/unifi/lib/native \
 		${WRKSRC}/usr/lib/unifi/bin/unifi.init
 

@@ -38,6 +38,8 @@ assert_contains "$MAKEFILE" '^JAVA_VERSION=[[:space:]]+25$' "JAVA_VERSION must b
 assert_contains "$MAKEFILE" '^OPTIONS_DEFINE=[[:space:]]+EXTERNALDB POSTGRESQL$' "OPTIONS_DEFINE must expose EXTERNALDB POSTGRESQL"
 assert_contains "$MAKEFILE" 'usr/lib/unifi/lib/native' "post-patch must remove Linux native libs"
 assert_contains "$MAKEFILE" 'usr/lib/unifi/bin/unifi\.init' "post-patch must remove Linux bash unifi.init"
+assert_contains "$MAKEFILE" 'BOOT-INF' "post-extract must unpack Spring Boot fat ace.jar onto flat lib classpath"
+assert_contains "$MAKEFILE" 'snappy-java-\*\.jar' "post-patch must symlink FreeBSD snappy-java.jar"
 assert_contains "$MAKEFILE" '^update-dist:' "Makefile must provide update-dist target"
 
 # 2. distinfo checks
@@ -63,13 +65,17 @@ sh -n "$TMP_DIR/unifi.rc" || fail "Rendered unifi.rc failed POSIX sh -n syntax c
 cat > "$TMP_DIR/rc.subr" << 'RCSUBR'
 load_rc_config() { :; }
 run_rc_command() {
-	printf '%s\n' "$command_args"
+	printf 'CLASSPATH=%s\nARGS=%s\n' "${CLASSPATH:-}" "$command_args"
 }
 RCSUBR
 
 sed "s|\. /etc/rc.subr|. \"$TMP_DIR/rc.subr\"|" "$TMP_DIR/unifi.rc" > "$TMP_DIR/unifi.harness"
 CMD_ARGS=$(unifi_javaflags="-Xmx2048M -Dunifi.db.extraargs=--quiet" sh "$TMP_DIR/unifi.harness" start)
 
+case "$CMD_ARGS" in
+	*"CLASSPATH=/usr/local/share/java/unifi/lib/classes:/usr/local/share/java/unifi/lib/*"*) ;;
+	*) fail "rc.d script must export flat CLASSPATH for lib/classes and lib/*: $CMD_ARGS" ;;
+esac
 case "$CMD_ARGS" in
 	*"-Dunifi.core.enabled=false"*) ;;
 	*) fail "Custom unifi_javaflags dropped -Dunifi.core.enabled=false: $CMD_ARGS" ;;
@@ -90,6 +96,13 @@ case "$CMD_ARGS" in
 	*"-Xmx2048M"*) ;;
 	*) fail "Custom unifi_javaflags override not honored: $CMD_ARGS" ;;
 esac
+case "$CMD_ARGS" in
+	*"com.ubnt.ace.Launcher start"*) ;;
+	*) fail "Mongo mode must launch com.ubnt.ace.Launcher start on flat classpath: $CMD_ARGS" ;;
+esac
+
+# Verify stop_postcmd passes hyphenated signal to kill
+assert_contains "$UNIFI_IN" 'kill -\$\{sig_stop:-TERM\}' "stop_postcmd must pass -TERM (with leading hyphen) to kill"
 
 # Also verify POSTGRESQL default mode substitution
 sed \
@@ -104,8 +117,8 @@ sed \
 
 PG_ARGS=$(sh "$TMP_DIR/unifi.pg.harness" start)
 case "$PG_ARGS" in
-	*"-Dunifi.active.db.mode=postgresql"*) ;;
-	*) fail "POSTGRESQL build did not default unifi_db_mode to postgresql: $PG_ARGS" ;;
+	*"-Dunifi.active.db.mode=postgresql"*"com.ubnt.ace.BootLauncher"*) ;;
+	*) fail "POSTGRESQL build did not default unifi_db_mode to postgresql BootLauncher: $PG_ARGS" ;;
 esac
 
 echo "PASS: All port file assertions passed"

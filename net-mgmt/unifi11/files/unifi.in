@@ -38,10 +38,18 @@ _unifi_required_flags="-Djava.awt.headless=true \
 	--add-opens java.base/java.io=ALL-UNNAMED \
 	--add-opens java.rmi/sun.rmi.transport=ALL-UNNAMED"
 
+if [ "${unifi_db_mode}" = "postgresql" ]; then
+	_unifi_entrypoint="com.ubnt.ace.BootLauncher"
+else
+	_unifi_entrypoint="com.ubnt.ace.Launcher start"
+fi
+
+export CLASSPATH="${unifi_chdir}/lib/classes:${unifi_chdir}/lib/*"
+
 pidfile="/var/run/unifi/${name}.pid"
 procname="${unifi_java_home}/bin/java"
 command="/usr/sbin/daemon"
-command_args="-f -p ${pidfile} ${procname} ${_unifi_required_flags} ${unifi_javaflags} -jar lib/ace.jar start"
+command_args="-f -p ${pidfile} ${procname} ${_unifi_required_flags} ${unifi_javaflags} ${_unifi_entrypoint}"
 start_precmd="unifi_start_precmd"
 stop_precmd="unifi_stop_precmd"
 stop_postcmd="unifi_stop_postcmd"
@@ -67,7 +75,7 @@ unifi_stop_postcmd()
 {
 	if [ -n "${_UNIFI_CHILDREN:-}" ]; then
 		echo "Stopping UniFi child processes."
-		kill ${sig_stop:-TERM} ${_UNIFI_CHILDREN} 2>/dev/null || true
+		kill -${sig_stop:-TERM} ${_UNIFI_CHILDREN} 2>/dev/null || true
 		wait_for_pids ${_UNIFI_CHILDREN}
 	fi
 }
