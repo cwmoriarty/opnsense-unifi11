@@ -74,8 +74,9 @@ post-extract:
 	(cd ${WRKSRC}/usr/lib/unifi/lib && \
 		${TAR} -xf ace.jar BOOT-INF && \
 		${MV} BOOT-INF/lib/*.jar . && \
-		${MV} BOOT-INF/classes ./classes && \
-		${RM} -r BOOT-INF ace.jar)
+		${RM} ace.jar && \
+		${JAVA_HOME}/bin/jar -cf ace.jar -C BOOT-INF/classes . && \
+		${RM} -r BOOT-INF)
 
 post-patch:
 	(cd ${WRKSRC}/usr/lib/unifi/lib && \

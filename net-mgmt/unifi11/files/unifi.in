@@ -29,6 +29,8 @@ _unifi_required_flags="-Djava.awt.headless=true \
 	-Dapple.awt.UIElement=true \
 	-Dfile.encoding=UTF-8 \
 	-Dunifi.core.enabled=false \
+	-Dunifi.mongodb.service.enabled=false \
+	-Dunifi.rmq.enabled=false \
 	-Dunifi.active.db.mode=${unifi_db_mode} \
 	-Dorg.xerial.snappy.lib.path=%%PREFIX%%/lib \
 	-Dorg.xerial.snappy.lib.name=libsnappyjava.so \
@@ -44,7 +46,7 @@ else
 	_unifi_entrypoint="com.ubnt.ace.Launcher start"
 fi
 
-export CLASSPATH="${unifi_chdir}/lib/classes:${unifi_chdir}/lib/*"
+export CLASSPATH="${unifi_chdir}/lib/*"
 
 pidfile="/var/run/unifi/${name}.pid"
 procname="${unifi_java_home}/bin/java"

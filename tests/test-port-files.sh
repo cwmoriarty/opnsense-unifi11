@@ -38,7 +38,7 @@ assert_contains "$MAKEFILE" '^JAVA_VERSION=[[:space:]]+25$' "JAVA_VERSION must b
 assert_contains "$MAKEFILE" '^OPTIONS_DEFINE=[[:space:]]+EXTERNALDB POSTGRESQL$' "OPTIONS_DEFINE must expose EXTERNALDB POSTGRESQL"
 assert_contains "$MAKEFILE" 'usr/lib/unifi/lib/native' "post-patch must remove Linux native libs"
 assert_contains "$MAKEFILE" 'usr/lib/unifi/bin/unifi\.init' "post-patch must remove Linux bash unifi.init"
-assert_contains "$MAKEFILE" 'BOOT-INF' "post-extract must unpack Spring Boot fat ace.jar onto flat lib classpath"
+assert_contains "$MAKEFILE" 'ace\.jar.*BOOT-INF/classes' "post-extract must repack BOOT-INF/classes into lib/ace.jar for Tomcat JarScanner"
 assert_contains "$MAKEFILE" 'snappy-java-\*\.jar' "post-patch must symlink FreeBSD snappy-java.jar"
 assert_contains "$MAKEFILE" '^update-dist:' "Makefile must provide update-dist target"
 
@@ -73,12 +73,20 @@ sed "s|\. /etc/rc.subr|. \"$TMP_DIR/rc.subr\"|" "$TMP_DIR/unifi.rc" > "$TMP_DIR/
 CMD_ARGS=$(unifi_javaflags="-Xmx2048M -Dunifi.db.extraargs=--quiet" sh "$TMP_DIR/unifi.harness" start)
 
 case "$CMD_ARGS" in
-	*"CLASSPATH=/usr/local/share/java/unifi/lib/classes:/usr/local/share/java/unifi/lib/*"*) ;;
-	*) fail "rc.d script must export flat CLASSPATH for lib/classes and lib/*: $CMD_ARGS" ;;
+	*"CLASSPATH=/usr/local/share/java/unifi/lib/*"*) ;;
+	*) fail "rc.d script must export flat CLASSPATH for lib/* (including ace.jar): $CMD_ARGS" ;;
 esac
 case "$CMD_ARGS" in
 	*"-Dunifi.core.enabled=false"*) ;;
 	*) fail "Custom unifi_javaflags dropped -Dunifi.core.enabled=false: $CMD_ARGS" ;;
+esac
+case "$CMD_ARGS" in
+	*"-Dunifi.mongodb.service.enabled=false"*) ;;
+	*) fail "Custom unifi_javaflags dropped -Dunifi.mongodb.service.enabled=false: $CMD_ARGS" ;;
+esac
+case "$CMD_ARGS" in
+	*"-Dunifi.rmq.enabled=false"*) ;;
+	*) fail "Custom unifi_javaflags dropped -Dunifi.rmq.enabled=false: $CMD_ARGS" ;;
 esac
 case "$CMD_ARGS" in
 	*"-Dunifi.active.db.mode=mongo"*) ;;
