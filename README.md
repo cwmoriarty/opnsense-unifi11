@@ -29,7 +29,7 @@ Inside the `11.x` `Architecture: all` `.deb`, `/usr/lib/unifi/lib/ace.jar` is a 
 2. Copy `net-mgmt/unifi11` into your FreeBSD ports tree (e.g. `/usr/ports/net-mgmt/unifi11` or `/root/ports/ports/net-mgmt/unifi11`) and build the package:
    ```sh
    cd /usr/ports/net-mgmt/unifi11
-   make package
+   make -DBATCH package
    ```
 
 3. Install (or upgrade in place from `unifi10`, preserving `os-unifi-maxit` on OPNsense):
