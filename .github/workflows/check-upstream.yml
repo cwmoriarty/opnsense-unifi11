@@ -1,0 +1,55 @@
+name: Check Upstream UniFi 11.x
+
+on:
+  schedule:
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check and apply upstream update
+        id: update
+        run: |
+          ./scripts/update-version.sh
+          if git diff --quiet net-mgmt/unifi11/Makefile net-mgmt/unifi11/distinfo; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            VER=$(awk '/^PORTVERSION=[[:space:]]+/ { print $2; exit }' net-mgmt/unifi11/Makefile)
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=$VER" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate updated port files
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          sh tests/test-port-files.sh
+          sh tests/test-update-version.sh
+          sh tests/test-install-script.sh
+
+      - name: Open update pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VER: ${{ steps.update.outputs.version }}
+        run: |
+          BRANCH="update/unifi11-${NEW_VER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add net-mgmt/unifi11/Makefile net-mgmt/unifi11/distinfo
+          git commit -m "net-mgmt/unifi11: update to ${NEW_VER}"
+          git push -u origin "$BRANCH" --force
+          gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q . || \
+            gh pr create \
+              --title "net-mgmt/unifi11: update to ${NEW_VER}" \
+              --body "Automated distfile and SHA-256 update to UniFi Network Application ${NEW_VER}." \
+              --base main \
+              --head "$BRANCH"

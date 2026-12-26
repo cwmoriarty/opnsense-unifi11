@@ -1,8 +1,8 @@
 PORTNAME=	unifi11
-PORTVERSION=	11.1.61
+PORTVERSION=	11.1.65
 CATEGORIES=	net-mgmt java
 MASTER_SITES=	https://fw-download.ubnt.com/data/unifi/
-_UNIFI_DISTFILE=	80d2-uos-deb13-amd64-11.1.61-38169-1-8703feb2-9c14-5685-8c5f-6e306d29d752.deb
+_UNIFI_DISTFILE=	f54e-uos-deb13-amd64-11.1.65-38186-1-76e5c83b-dcac-5255-be01-0e16d55e8c30.deb
 DISTFILES=	${_UNIFI_DISTFILE}
 DIST_SUBDIR=	${PORTNAME}-${PORTVERSION}
 
@@ -78,7 +78,7 @@ post-extract:
 		${MV} BOOT-INF/lib/*.jar . && \
 		${GREP} -Ev '^(Main-Class|Start-Class|Spring-Boot-Classes|Spring-Boot-Lib):' META-INF/MANIFEST.MF > MANIFEST.MF.clean && \
 		${RM} ace.jar && \
-		${JAR} -cfm ace.jar MANIFEST.MF.clean -C BOOT-INF/classes . && \
+		${JAR} -c0fm ace.jar MANIFEST.MF.clean -C BOOT-INF/classes . && \
 		${RM} -r BOOT-INF META-INF MANIFEST.MF.clean)
 
 post-patch:

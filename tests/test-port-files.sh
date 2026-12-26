@@ -60,6 +60,7 @@ assert_contains "$MAKEFILE" 'usr/lib/unifi/lib/native' "post-patch must remove L
 assert_contains "$MAKEFILE" 'usr/lib/unifi/bin/unifi\.init' "post-patch must remove Linux bash unifi.init"
 assert_contains "$MAKEFILE" 'MANIFEST\.MF\.clean' "post-extract must preserve non-loader MANIFEST.MF metadata"
 assert_contains "$MAKEFILE" 'ace\.jar.*BOOT-INF/classes' "post-extract must repack BOOT-INF/classes into lib/ace.jar for Tomcat JarScanner"
+assert_contains "$MAKEFILE" '\$\{JAR\} -c0fm ace\.jar' "post-extract must use -c0fm store mode for fast packaging and startup"
 assert_contains "$MAKEFILE" 'snappy-java-\*\.jar' "post-patch must symlink FreeBSD snappy-java.jar"
 assert_contains "$MAKEFILE" '^update-dist:' "Makefile must provide update-dist target"
 
@@ -125,8 +126,10 @@ case "$CMD_ARGS" in
 	*) fail "Mongo mode must launch com.ubnt.ace.Launcher start: $CMD_ARGS" ;;
 esac
 
-# Verify stop_postcmd passes hyphenated signal to kill
+# Verify stop_postcmd passes hyphenated signal to kill and health command exists
 assert_contains "$UNIFI_IN" 'kill -\$\{sig_stop:-TERM\}' "stop_postcmd must pass -TERM (with leading hyphen) to kill"
+assert_contains "$UNIFI_IN" '^extra_commands="health"$' "rc.d script must expose extra_commands=\"health\""
+assert_contains "$UNIFI_IN" '^unifi_health_cmd\(\)$' "rc.d script must define unifi_health_cmd()"
 
 # Also verify POSTGRESQL default mode substitution
 sed \

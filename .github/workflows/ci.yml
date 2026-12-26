@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run port, updater, and installer tests
+        run: |
+          sh tests/test-port-files.sh
+          sh tests/test-update-version.sh
+          sh tests/test-install-script.sh
+
+      - name: Check live Ubiquiti API parser
+        if: github.event_name == 'push'
+        run: RUN_LIVE_TESTS=1 sh tests/test-update-version.sh

@@ -8,6 +8,7 @@
 #   unifi_enable="YES"          Enable UniFi Network Application
 #   unifi_db_mode="mongo"       Database backend ("mongo" or "postgresql")
 #   unifi_javaflags="..."       Optional JVM heap and tuning flags
+#   unifi_https_port="8443"     HTTPS port checked by `service unifi health`
 
 . /etc/rc.subr
 
@@ -22,6 +23,7 @@ load_rc_config ${name}
 : ${unifi_chdir:="%%JAVASHAREDIR%%/unifi"}
 : ${unifi_java_home:="%%JAVA_HOME%%"}
 : ${unifi_db_mode:="%%DEFAULT_DB_MODE%%"}
+: ${unifi_https_port:="8443"}
 : ${unifi_javaflags:="-Xmx1024M -XX:+UseParallelGC"}
 
 _unifi_required_flags="-Djava.awt.headless=true \
@@ -53,6 +55,8 @@ command_args="-f -p ${pidfile} ${procname} -cp ${unifi_chdir}/lib/* ${unifi_java
 start_precmd="unifi_start_precmd"
 stop_precmd="unifi_stop_precmd"
 stop_postcmd="unifi_stop_postcmd"
+extra_commands="health"
+health_cmd="unifi_health_cmd"
 
 unifi_start_precmd()
 {
@@ -79,6 +83,35 @@ unifi_stop_postcmd()
 		kill -${sig_stop:-TERM} ${_UNIFI_CHILDREN} 2>/dev/null || true
 		wait_for_pids ${_UNIFI_CHILDREN}
 	fi
+}
+
+unifi_health_cmd()
+{
+	_url="https://127.0.0.1:${unifi_https_port}/status"
+	if command -v fetch >/dev/null 2>&1; then
+		_out=$(fetch -q -o - -T 5 --no-verify-peer "${_url}" 2>/dev/null) || {
+			echo "UniFi is not responding on ${_url}" >&2
+			return 1
+		}
+	elif command -v curl >/dev/null 2>&1; then
+		_out=$(curl -sk --max-time 5 "${_url}" 2>/dev/null) || {
+			echo "UniFi is not responding on ${_url}" >&2
+			return 1
+		}
+	else
+		echo "Error: neither fetch nor curl is available" >&2
+		return 1
+	fi
+
+	echo "${_out}"
+	case "${_out}" in
+		*'"up":true'*)
+			return 0
+			;;
+		*)
+			return 1
+			;;
+	esac
 }
 
 run_rc_command "$1"
