@@ -18,7 +18,7 @@ FLAVOR?=	${FLAVORS:[1]}
 armv80a_PKGNAMESUFFIX=		-armv80a
 externaldb_PKGNAMESUFFIX=	-externaldb
 
-USES=		cpe java
+USES=		cpe java:extract,run
 CPE_VENDOR=	ui
 CPE_PRODUCT=	unifi_controller
 JAVA_VERSION=	25
@@ -47,6 +47,9 @@ OPTIONS_DEFINE=	EXTERNALDB POSTGRESQL
 
 .if ${FLAVOR:U} == armv80a
 MONGODB_PKGNAMESUFFIX=	-${FLAVOR}
+MONGODB_FLAVOR=		${FLAVOR}
+.else
+MONGODB_FLAVOR=		default
 .endif
 .if ${FLAVOR:U} == externaldb
 OPTIONS_DEFAULT+=	EXTERNALDB
@@ -55,32 +58,34 @@ OPTIONS_DEFAULT+=	EXTERNALDB
 EXTERNALDB_DESC=	Use external MongoDB server
 POSTGRESQL_DESC=	Use PostgreSQL mode instead of local MongoDB
 
-EXTERNALDB_VARS=	PKGMESSAGE+=${WRKSRC}/pkg-message.extdb \
-			SUB_FILES+=pkg-message.extdb
-POSTGRESQL_VARS=	PKGMESSAGE+=${WRKSRC}/pkg-message.extdb \
-			SUB_FILES+=pkg-message.extdb \
-			SUB_LIST+=DEFAULT_DB_MODE=postgresql
+POSTGRESQL_VARS=	SUB_LIST+=DEFAULT_DB_MODE=postgresql
 POSTGRESQL_VARS_OFF=	SUB_LIST+=DEFAULT_DB_MODE=mongo
 
 .include <bsd.port.options.mk>
 
-.if !${PORT_OPTIONS:MEXTERNALDB} && !${PORT_OPTIONS:MPOSTGRESQL}
-RUN_DEPENDS+=	mongodb70${MONGODB_PKGNAMESUFFIX}>0:databases/mongodb70@${FLAVOR}
+.if ${PORT_OPTIONS:MEXTERNALDB} || ${PORT_OPTIONS:MPOSTGRESQL}
+PKGMESSAGE+=	${WRKDIR}/pkg-message.extdb
+SUB_FILES+=	pkg-message.extdb
+.else
+RUN_DEPENDS+=	mongodb70${MONGODB_PKGNAMESUFFIX}>0:databases/mongodb70@${MONGODB_FLAVOR}
 .endif
 
 _DIR_LIST=	conf data logs run work
 
 post-extract:
 	(cd ${WRKSRC}/usr/lib/unifi/lib && \
-		${TAR} -xf ace.jar BOOT-INF && \
+		${TAR} -xf ace.jar BOOT-INF META-INF/MANIFEST.MF && \
 		${MV} BOOT-INF/lib/*.jar . && \
+		${GREP} -Ev '^(Main-Class|Start-Class|Spring-Boot-Classes|Spring-Boot-Lib):' META-INF/MANIFEST.MF > MANIFEST.MF.clean && \
 		${RM} ace.jar && \
-		${JAVA_HOME}/bin/jar -cf ace.jar -C BOOT-INF/classes . && \
-		${RM} -r BOOT-INF)
+		${JAR} -cfm ace.jar MANIFEST.MF.clean -C BOOT-INF/classes . && \
+		${RM} -r BOOT-INF META-INF MANIFEST.MF.clean)
 
 post-patch:
 	(cd ${WRKSRC}/usr/lib/unifi/lib && \
-		${LN} -v -h -f -s ${JAVAJARDIR}/snappy-java.jar snappy-java-*.jar)
+		set -- snappy-java-*.jar && \
+		[ "$$#" -eq 1 ] && [ -e "$$1" ] && \
+		${LN} -v -h -f -s ${JAVAJARDIR}/snappy-java.jar "$$1")
 	${RM} -rf ${WRKSRC}/usr/lib/unifi/lib/native \
 		${WRKSRC}/usr/lib/unifi/bin/unifi.init
 
@@ -88,7 +93,7 @@ do-install:
 	${MKDIR} ${STAGEDIR}${JAVASHAREDIR}/unifi
 	(cd ${WRKSRC}/usr/lib/unifi && \
 		${COPYTREE_SHARE} . ${STAGEDIR}${JAVASHAREDIR}/unifi)
-.for dir in data logs run work
+.for dir in ${_DIR_LIST}
 	${MKDIR} ${STAGEDIR}${JAVASHAREDIR}/unifi/${dir}
 .endfor
 .if !${PORT_OPTIONS:MEXTERNALDB} && !${PORT_OPTIONS:MPOSTGRESQL}

@@ -16,12 +16,12 @@ rcvar=unifi_enable
 
 load_rc_config ${name}
 
-: ${unifi_enable:=NO}
-: ${unifi_user:=%%USERS%%}
-: ${unifi_group:=%%GROUPS%%}
-: ${unifi_chdir:=%%JAVASHAREDIR%%/unifi}
-: ${unifi_java_home:=%%JAVA_HOME%%}
-: ${unifi_db_mode:=%%DEFAULT_DB_MODE%%}
+: ${unifi_enable:="NO"}
+: ${unifi_user:="%%USERS%%"}
+: ${unifi_group:="%%GROUPS%%"}
+: ${unifi_chdir:="%%JAVASHAREDIR%%/unifi"}
+: ${unifi_java_home:="%%JAVA_HOME%%"}
+: ${unifi_db_mode:="%%DEFAULT_DB_MODE%%"}
 : ${unifi_javaflags:="-Xmx1024M -XX:+UseParallelGC"}
 
 _unifi_required_flags="-Djava.awt.headless=true \
@@ -46,12 +46,10 @@ else
 	_unifi_entrypoint="com.ubnt.ace.Launcher start"
 fi
 
-export CLASSPATH="${unifi_chdir}/lib/*"
-
 pidfile="/var/run/unifi/${name}.pid"
 procname="${unifi_java_home}/bin/java"
 command="/usr/sbin/daemon"
-command_args="-f -p ${pidfile} ${procname} ${_unifi_required_flags} ${unifi_javaflags} ${_unifi_entrypoint}"
+command_args="-f -p ${pidfile} ${procname} -cp ${unifi_chdir}/lib/* ${unifi_javaflags} ${_unifi_required_flags} ${_unifi_entrypoint}"
 start_precmd="unifi_start_precmd"
 stop_precmd="unifi_stop_precmd"
 stop_postcmd="unifi_stop_postcmd"
@@ -59,16 +57,17 @@ stop_postcmd="unifi_stop_postcmd"
 unifi_start_precmd()
 {
 	if [ ! -d /var/run/unifi ]; then
-		install -d -o %%USERS%% -g %%GROUPS%% /var/run/unifi
+		install -d -o "${unifi_user}" -g "${unifi_group}" /var/run/unifi
 	fi
 }
 
 unifi_stop_precmd()
 {
+	_UNIFI_CHILDREN=""
 	if [ -r "${pidfile}" ]; then
 		_UNIFIPID=$(check_pidfile "${pidfile}" "${procname}")
 		if [ -n "${_UNIFIPID}" ]; then
-			export _UNIFI_CHILDREN=$(pgrep -P "${_UNIFIPID}")
+			_UNIFI_CHILDREN=$(pgrep -P "${_UNIFIPID}" || true)
 		fi
 	fi
 }

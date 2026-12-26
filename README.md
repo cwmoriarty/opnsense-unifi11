@@ -11,7 +11,7 @@ Inside the `11.x` `Architecture: all` `.deb`, `/usr/lib/unifi/lib/ace.jar` is a 
 - Local MongoDB support (`-Dunifi.active.db.mode=mongo`, with in-place migration from `unifi9` and `unifi10` `10.6.x`).
 - Optional PostgreSQL support (`-Dunifi.active.db.mode=postgresql`).
 
-`net-mgmt/unifi11` extracts `/usr/lib/unifi` from Ubiquiti's official `11.x` `.deb`, strips Linux-only files (`lib/native` and `bin/unifi.init`), wires FreeBSD's native `libsnappyjava.so` (`archivers/snappy-java`), and installs `/usr/local/etc/rc.d/unifi` matching `net-mgmt/unifi10`.
+`net-mgmt/unifi11` extracts `/usr/lib/unifi` from Ubiquiti's official `11.x` `.deb`, unpacks `BOOT-INF/lib/*.jar` onto a flat `lib/*` classpath while repacking `BOOT-INF/classes` into `lib/ace.jar` (so Tomcat's `StandardJarScanFilter` discovers Spring's `WebApplicationInitializer`), strips Linux-only files (`lib/native` and `bin/unifi.init`), wires FreeBSD's native `libsnappyjava.so` (`archivers/snappy-java`), and installs `/usr/local/etc/rc.d/unifi` launching `com.ubnt.ace.Launcher start` (or `com.ubnt.ace.BootLauncher` in PostgreSQL mode).
 
 ## Build and Install on FreeBSD / OPNsense
 
@@ -37,7 +37,7 @@ Inside the `11.x` `Architecture: all` `.deb`, `/usr/lib/unifi/lib/ace.jar` is a 
    service unifi stop
    tar -czf /root/unifi-data-backup.tar.gz -C /usr/local/share/java/unifi data
    pkg delete -f -y unifi10 2>/dev/null || true
-   pkg add ./work-default/pkg/unifi11-11.1.61.pkg
+   pkg add ./work-default/pkg/unifi11-*.pkg
    sysrc unifi_enable="YES"
    service unifi start
    ```
@@ -47,20 +47,27 @@ Inside the `11.x` `Architecture: all` `.deb`, `/usr/lib/unifi/lib/ace.jar` is a 
    curl -sk https://127.0.0.1:8443/status
    ```
 
-## Port Options & `rc.conf` Variables
+## Flavors, Port Options & `rc.conf` Variables
 
-- `EXTERNALDB`: Skip local `mongodb70` dependency for external MongoDB setups.
-- `POSTGRESQL`: Skip local `mongodb70` dependency and default `unifi_db_mode` to `postgresql`.
-- `rc.conf` overrides:
+- **Flavors**: `default`, `armv80a` (ARM64 `mongodb70-armv80a`), `externaldb` (defaults `EXTERNALDB` on).
+- **Port options**:
+  - `EXTERNALDB`: Skip local `mongodb70` dependency for external MongoDB setups.
+  - `POSTGRESQL`: Skip local `mongodb70` dependency and default `unifi_db_mode` to `postgresql`.
+- **`rc.conf` overrides**:
   - `unifi_enable="YES"`
-  - `unifi_javaflags="-Xmx1024M -XX:+UseParallelGC"` (mandatory standalone and `snappy-java` flags are preserved automatically)
+  - `unifi_javaflags="-Xmx1024M -XX:+UseParallelGC"` (placed before mandatory standalone and `snappy-java` flags so required flags always take precedence)
   - `unifi_db_mode="mongo"` (`mongo` or `postgresql`)
 
 ## Updating to Newer `11.x` Releases
 
-Query Ubiquiti's release API for the newest `11.x` `.deb` URL and refresh `Makefile` + `distinfo`:
+From a checkout of this repository, query Ubiquiti's release API for the newest `11.x` `.deb` URL and refresh `Makefile` + `distinfo`:
 
 ```sh
-./scripts/update-version.sh --check   # Check latest upstream 11.x version
-./scripts/update-version.sh           # Update Makefile and distinfo
+./scripts/update-version.sh --check                    # Check latest upstream 11.x version
+./scripts/update-version.sh                            # Update Makefile and distinfo
+./scripts/update-version.sh --channel beta-public      # Check or update from another channel
 ```
+
+## Notice
+
+This repository contains FreeBSD port build metadata and scripts only, licensed under the [BSD 2-Clause License](LICENSE). It does not redistribute Ubiquiti software. Building this port downloads Ubiquiti's official UniFi Network Application `.deb` directly from Ubiquiti's servers, subject to Ubiquiti's license terms. This project is not affiliated with or endorsed by Ubiquiti Inc.

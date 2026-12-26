@@ -11,7 +11,8 @@ External database configuration for UniFi Network Application v11:
     unifi.db.name=unifi
 
 - PostgreSQL mode (unifi_db_mode="postgresql"):
-  Pass PostgreSQL connection properties in unifi_javaflags or system.properties:
+  Set PostgreSQL connection properties in system.properties (or pass with -D
+  prefix in unifi_javaflags):
     unifi.postgresql.host=127.0.0.1
     unifi.postgresql.port=5432
     unifi.postgresql.db.name=unifi
