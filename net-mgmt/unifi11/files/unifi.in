@@ -51,7 +51,7 @@ fi
 pidfile="/var/run/unifi/${name}.pid"
 procname="${unifi_java_home}/bin/java"
 command="/usr/sbin/daemon"
-command_args="-f -p ${pidfile} ${procname} -cp ${unifi_chdir}/lib/* ${unifi_javaflags} ${_unifi_required_flags} ${_unifi_entrypoint}"
+command_args="-f -p ${pidfile} ${procname} -cp ${unifi_chdir}/lib/\* ${unifi_javaflags} ${_unifi_required_flags} ${_unifi_entrypoint}"
 start_precmd="unifi_start_precmd"
 stop_precmd="unifi_stop_precmd"
 stop_postcmd="unifi_stop_postcmd"
@@ -89,7 +89,7 @@ unifi_health_cmd()
 {
 	_url="https://127.0.0.1:${unifi_https_port}/status"
 	if command -v fetch >/dev/null 2>&1; then
-		_out=$(fetch -q -o - -T 5 --no-verify-peer "${_url}" 2>/dev/null) || {
+		_out=$(fetch -q -o - -T 5 --no-verify-peer --no-verify-hostname "${_url}" 2>/dev/null) || {
 			echo "UniFi is not responding on ${_url}" >&2
 			return 1
 		}

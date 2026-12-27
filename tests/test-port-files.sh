@@ -19,14 +19,14 @@ assert_contains() {
 	file="$1"
 	pattern="$2"
 	msg="$3"
-	grep -Eq "$pattern" "$file" || fail "$msg (missing '$pattern' in $file)"
+	grep -Eq -- "$pattern" "$file" || fail "$msg (missing '$pattern' in $file)"
 }
 
 assert_not_contains() {
 	file="$1"
 	pattern="$2"
 	msg="$3"
-	if grep -Eq "$pattern" "$file"; then
+	if grep -Eq -- "$pattern" "$file"; then
 		fail "$msg (unexpected '$pattern' in $file)"
 	fi
 }
@@ -94,8 +94,8 @@ sed "s|\. /etc/rc.subr|. \"$TMP_DIR/rc.subr\"|" "$TMP_DIR/unifi.rc" > "$TMP_DIR/
 CMD_ARGS=$(unifi_javaflags="-Xmx2048M -Dunifi.core.enabled=true" sh "$TMP_DIR/unifi.harness" start)
 
 case "$CMD_ARGS" in
-	*"-cp /usr/local/share/java/unifi/lib/*"*) ;;
-	*) fail "rc.d script must pass -cp /usr/local/share/java/unifi/lib/* directly to java: $CMD_ARGS" ;;
+	*'-cp /usr/local/share/java/unifi/lib/\*'*) ;;
+	*) fail "rc.d script must escape wildcard in -cp /usr/local/share/java/unifi/lib/\\* for rc.subr eval: $CMD_ARGS" ;;
 esac
 case "$CMD_ARGS" in
 	*"-Xmx2048M -Dunifi.core.enabled=true"*"-Dunifi.core.enabled=false"*) ;;
@@ -130,6 +130,7 @@ esac
 assert_contains "$UNIFI_IN" 'kill -\$\{sig_stop:-TERM\}' "stop_postcmd must pass -TERM (with leading hyphen) to kill"
 assert_contains "$UNIFI_IN" '^extra_commands="health"$' "rc.d script must expose extra_commands=\"health\""
 assert_contains "$UNIFI_IN" '^unifi_health_cmd\(\)$' "rc.d script must define unifi_health_cmd()"
+assert_contains "$UNIFI_IN" '--no-verify-peer --no-verify-hostname' "unifi_health_cmd must pass --no-verify-hostname to fetch for self-signed cert"
 
 # Also verify POSTGRESQL default mode substitution
 sed \
